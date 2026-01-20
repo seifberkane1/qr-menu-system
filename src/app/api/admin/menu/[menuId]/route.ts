@@ -35,6 +35,43 @@ export async function GET(
   }
 }
 
+export async function PUT(
+    request: Request,
+    { params }: { params: Promise<{ menuId: string }> }
+) {
+    try {
+        const user = await requireAuth();
+        if (user.role !== 'ADMIN') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+        const { menuId } = await params;
+        const body = await request.json();
+
+        // If activating this menu, de-activate others for safety (optional but good UX for now)
+        if (body.isActive) {
+            await prisma.menu.updateMany({
+                where: { restaurantId: user.restaurantId!, id: { not: menuId } },
+                data: { isActive: false }
+            });
+        }
+
+        const updatedMenu = await prisma.menu.update({
+            where: { id: menuId },
+            data: { 
+                isActive: body.isActive,
+                title: body.title 
+            }
+        });
+
+        return NextResponse.json(updatedMenu);
+
+    } catch (error: any) {
+         if (error.message === 'Unauthorized') {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        return NextResponse.json({ error: 'Failed to update menu' }, { status: 500 });
+    }
+}
+
 export async function DELETE(
     request: Request,
     { params }: { params: Promise<{ menuId: string }> }

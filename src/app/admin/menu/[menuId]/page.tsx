@@ -132,20 +132,49 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
     }
   };
 
+  const handleToggleActive = async () => {
+    if (!menu) return;
+    try {
+        const newStatus = !menu.isActive;
+        const res = await fetch(`/api/admin/menu/${menu.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ isActive: newStatus, title: menu.title })
+        });
+        
+        if (res.ok) {
+            setMenu({ ...menu, isActive: newStatus });
+            alert(newStatus ? 'Menu activated! Other menus deactivated.' : 'Menu deactivated.');
+        }
+    } catch (error) {
+        console.error('Failed to update status', error);
+    }
+  };
+
   if (loading) return <div className="p-8">Loading...</div>;
   if (!menu) return <div className="p-8">Menu not found</div>;
 
   return (
     <div className="p-8 space-y-6">
-      <div className="flex items-center gap-4">
-        <Link href="/admin/menu">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft size={16} />
-          </Button>
-        </Link>
-        <div>
-           <h1 className="text-2xl font-bold">{menu.title}</h1>
-           <Badge variant={menu.isActive ? "default" : "secondary"}>{menu.isActive ? 'Active' : 'Draft'}</Badge>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+             <Link href="/admin/menu">
+            <Button variant="ghost" size="icon">
+                <ArrowLeft size={16} />
+            </Button>
+            </Link>
+            <div>
+            <h1 className="text-2xl font-bold">{menu.title}</h1>
+            <Badge variant={menu.isActive ? "default" : "secondary"}>{menu.isActive ? 'Active' : 'Draft'}</Badge>
+            </div>
+        </div>
+        <div className="flex items-center gap-4">
+            <Button 
+                variant={menu.isActive ? "secondary" : "default"}
+                onClick={handleToggleActive}
+            >
+                {menu.isActive ? 'Deactivate Menu' : 'Set as Active Menu'}
+            </Button>
         </div>
       </div>
 
@@ -169,7 +198,7 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
                                     <div>
                                         <div className="flex justify-between items-start">
                                             <h3 className="font-semibold">{item.name}</h3>
-                                            <span className="font-mono">${item.price}</span>
+                                            <span className="font-mono">{item.price} ETB</span>
                                         </div>
                                         <p className="text-sm text-gray-500 line-clamp-2 mt-1">{item.description}</p>
                                     </div>

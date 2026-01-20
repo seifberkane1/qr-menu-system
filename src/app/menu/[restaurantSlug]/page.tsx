@@ -14,6 +14,7 @@ interface MenuItem {
     description: string | null;
     price: number;
     imageUrl: string | null;
+    subcategory: string | null;
     isAvailable: boolean;
 }
 
@@ -39,9 +40,6 @@ interface MenuData {
 // Function to fetch menu data
 async function getMenu(slug: string): Promise<MenuData | null> {
     try {
-        // In Server Components, we need an absolute URL for fetching internal API routes.
-        // NEXT_PUBLIC_APP_URL should be set in .env (e.g. http://localhost:3000)
-        // If not set, we fallback to localhost:3000 for dev.
         const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
         
         const res = await fetch(`${baseUrl}/api/menu/${slug}`, {
@@ -103,43 +101,69 @@ export default async function PublicMenuPage({ params }: { params: Promise<{ res
         </div>
 
         <Accordion type="multiple" defaultValue={menu.categories.map(c => c.id)} className="space-y-6">
-          {menu.categories.map((category) => (
+          {menu.categories.map((category) => {
+             // Group items by subcategory
+            const groupedItems: Record<string, MenuItem[]> = {};
+            category.items.forEach(item => {
+                const sub = item.subcategory || 'General';
+                if (!groupedItems[sub]) groupedItems[sub] = [];
+                groupedItems[sub].push(item);
+            });
+            
+            // Determine order: General first, then alphabetical or defined order
+            // Here we just sort subcategory keys alphabetically, moving 'General' to top if needed
+            const subcategories = Object.keys(groupedItems).sort((a, b) => {
+                if(a === 'General') return -1;
+                if(b === 'General') return 1;
+                return a.localeCompare(b);
+            });
+
+            return (
             <AccordionItem key={category.id} value={category.id} className="bg-white rounded-lg shadow-sm border-none overflow-hidden">
               <AccordionTrigger className="px-6 py-4 hover:no-underline bg-white">
                 <span className="text-xl font-bold text-gray-800">{category.name}</span>
               </AccordionTrigger>
               <AccordionContent className="px-6 pb-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-                  {category.items.map((item) => (
-                    <div key={item.id} className="p-4 flex gap-4 border rounded-lg hover:shadow-md transition-shadow bg-white items-start h-full">
-                        <div className="flex-1 space-y-2">
-                            <div className="flex justify-between items-start gap-2">
-                                <h3 className="font-semibold text-gray-900 leading-tight">{item.name}</h3>
-                                <span className="font-bold text-primary whitespace-nowrap">${Number(item.price).toFixed(2)}</span>
-                            </div>
-                            {item.description && (
-                                <p className="text-sm text-gray-500 line-clamp-3 leading-relaxed">{item.description}</p>
+                <div className="space-y-8">
+                    {subcategories.map(sub => (
+                        <div key={sub}>
+                             {sub !== 'General' && (
+                                <h3 className="text-lg font-semibold text-gray-600 mb-3 border-b pb-2">{sub}</h3>
                             )}
-                        </div>
-                        {item.imageUrl && (
-                            <div className="w-24 h-24 shrink-0 rounded-md overflow-hidden bg-gray-100 self-center md:self-start">
-                                <img 
-                                    src={item.imageUrl} 
-                                    alt={item.name} 
-                                    className="w-full h-full object-cover"
-                                    loading="lazy"
-                                />
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {groupedItems[sub].map((item) => (
+                                    <div key={item.id} className="p-4 flex gap-4 border rounded-lg hover:shadow-md transition-shadow bg-white items-start h-full">
+                                        <div className="flex-1 space-y-2">
+                                            <div className="flex justify-between items-start gap-2">
+                                                <h3 className="font-semibold text-gray-900 leading-tight">{item.name}</h3>
+                                                <span className="font-bold text-primary whitespace-nowrap">{Number(item.price).toFixed(2)} ETB</span>
+                                            </div>
+                                            {item.description && (
+                                                <p className="text-sm text-gray-500 line-clamp-3 leading-relaxed">{item.description}</p>
+                                            )}
+                                        </div>
+                                        {item.imageUrl && (
+                                            <div className="w-24 h-24 shrink-0 rounded-md overflow-hidden bg-gray-100 self-center md:self-start">
+                                                <img 
+                                                    src={item.imageUrl} 
+                                                    alt={item.name} 
+                                                    className="w-full h-full object-cover"
+                                                    loading="lazy"
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
                             </div>
-                        )}
-                    </div>
-                  ))}
-                  {category.items.length === 0 && (
-                      <div className="col-span-full text-center text-gray-400 italic py-4">No items in this category</div>
-                  )}
+                        </div>
+                    ))}
+                    {category.items.length === 0 && (
+                      <div className="text-center text-gray-400 italic py-4">No items in this category</div>
+                    )}
                 </div>
               </AccordionContent>
             </AccordionItem>
-          ))}
+          )})}
           {menu.categories.length === 0 && (
               <div className="text-center py-8 text-gray-500">No categories found in this menu.</div>
           )}
