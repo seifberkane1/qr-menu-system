@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 require('dotenv').config()
 const { PrismaClient } = require('@prisma/client')
 const { PrismaPg } = require('@prisma/adapter-pg')
@@ -5,20 +6,20 @@ const { Pool } = require('pg')
 const bcrypt = require('bcryptjs')
 
 if (!process.env.DATABASE_URL) {
-  console.error('DATABASE_URL is not set. Check your .env file.')
-  process.exit(1)
+    console.error('DATABASE_URL is not set. Check your .env file.')
+    process.exit(1)
 }
 
 // Create a PostgreSQL connection pool
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+    connectionString: process.env.DATABASE_URL,
 })
 
 // Create the Prisma adapter
 const adapter = new PrismaPg(pool)
 
 const prisma = new PrismaClient({
-  adapter,
+    adapter,
 })
 
 async function main() {

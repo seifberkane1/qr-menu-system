@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Trash2, Plus, Upload, FileSpreadsheet } from "lucide-react";
+import { Edit, Trash2, Plus, FileSpreadsheet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from 'sonner';
@@ -84,7 +84,7 @@ export default function AdminMenuPage() {
                 toast.error(`Import failed: ${err.error}`);
             }
         }
-    } catch (error) {
+    } catch {
         toast.error('Import failed');
     } finally {
         setUploading(false);

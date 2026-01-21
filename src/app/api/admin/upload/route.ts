@@ -55,8 +55,10 @@ export async function POST(request: Request) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
+    interface CloudinaryResult { secure_url: string; public_id: string; }
+
     // Upload to Cloudinary using a promise wrapper with timeout
-    const uploadPromise = new Promise<any>((resolve, reject) => {
+    const uploadPromise = new Promise<CloudinaryResult>((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
         {
           folder: 'qr-menu-system',
@@ -70,8 +72,10 @@ export async function POST(request: Request) {
           if (error) {
             console.error('Cloudinary upload error:', error);
             reject(error);
+          } else if (!result) {
+            reject(new Error('Upload failed: No result'));
           } else {
-            resolve(result);
+            resolve(result as unknown as CloudinaryResult);
           }
         }
       );
@@ -83,7 +87,7 @@ export async function POST(request: Request) {
       setTimeout(() => reject(new Error('Upload timeout')), 30000) // 30 second timeout
     );
 
-    const result = await Promise.race([uploadPromise, timeoutPromise]);
+    const result = (await Promise.race([uploadPromise, timeoutPromise])) as CloudinaryResult;
 
     return NextResponse.json({
       success: true,
@@ -91,17 +95,19 @@ export async function POST(request: Request) {
       publicId: result.public_id,
     });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('Upload Error:', error);
     
     // Provide specific error messages
     let errorMessage = 'Upload failed';
-    if (error.message === 'Upload timeout') {
+    const err = error as Error & { code?: string; http_code?: number };
+
+    if (err.message === 'Upload timeout') {
       errorMessage = 'Upload timed out. Please try with a smaller file.';
-    } else if (error.code === 'ECONNRESET') {
+    } else if (err.code === 'ECONNRESET') {
       errorMessage = 'Connection lost during upload. Please check your internet connection and try again.';
-    } else if (error.http_code) {
-      errorMessage = `Cloudinary error: ${error.message}`;
+    } else if (err.http_code) {
+      errorMessage = `Cloudinary error: ${err.message}`;
     }
 
     return NextResponse.json(

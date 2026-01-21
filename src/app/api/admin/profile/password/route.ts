@@ -19,7 +19,7 @@ export async function PUT(request: Request) {
     
     // 1. Fetch user to get current password hash
     const dbUser = await prisma.user.findUnique({
-        where: { id: user.id }
+        where: { id: user.userId }
     });
 
     if (!dbUser) {
@@ -38,7 +38,7 @@ export async function PUT(request: Request) {
 
     // 4. Update user
     await prisma.user.update({
-        where: { id: user.id },
+        where: { id: user.userId },
         data: { passwordHash }
     });
 

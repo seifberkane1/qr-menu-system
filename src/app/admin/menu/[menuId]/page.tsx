@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, use, useCallback } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Save, Trash2, Upload, ImageIcon, Plus } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
-import { useParams } from "next/navigation";
 import { toast } from 'sonner';
 
 interface MenuItem {
@@ -19,6 +18,7 @@ interface MenuItem {
   price: number;
   isAvailable: boolean;
   imageUrl?: string;
+  subcategory?: string;
 }
 
 interface MenuCategory {
@@ -45,11 +45,7 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  useEffect(() => {
-    fetchMenu();
-  }, [menuId]);
-
-  const fetchMenu = async () => {
+  const fetchMenu = useCallback(async () => {
     try {
       const res = await fetch(`/api/admin/menu/${menuId}`);
       if (res.ok) {
@@ -61,7 +57,11 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
     } finally {
       setLoading(false);
     }
-  };
+  }, [menuId]);
+
+  useEffect(() => {
+    fetchMenu();
+  }, [fetchMenu]);
 
   const handleEditClick = (item: MenuItem) => {
     setEditingItem({ ...item });
@@ -332,7 +332,7 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
 
                     <div className="space-y-2">
                         <Label>Subcategory (Optional)</Label>
-                        <Input name="subcategory" value={(editingItem as any).subcategory || ''} onChange={handleInputChange} placeholder="e.g., Sandwiches, Beverages" />
+                        <Input name="subcategory" value={editingItem.subcategory || ''} onChange={handleInputChange} placeholder="e.g., Sandwiches, Beverages" />
                     </div>
 
                     <div className="space-y-2">

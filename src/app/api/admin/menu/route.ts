@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
-export async function GET(request: Request) {
+export async function GET(_request: Request) {
   try {
     const user = await requireAuth();
 
@@ -27,9 +27,9 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json(menus);
-  } catch (error: any) {
+  } catch (error) {
     console.error('Failed to fetch menus:', error);
-    if (error.message === 'Unauthorized') {
+    if (error instanceof Error && error.message === 'Unauthorized') {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
@@ -57,8 +57,8 @@ export async function POST(request: Request) {
         });
 
         return NextResponse.json(menu);
-    } catch (error: any) {
-        if (error.message === 'Unauthorized') {
+    } catch (error) {
+        if (error instanceof Error && error.message === 'Unauthorized') {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
         console.error('Failed to create menu:', error);

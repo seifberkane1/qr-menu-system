@@ -27,7 +27,8 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(arrayBuffer);
 
     // Upload to Cloudinary using a promise wrapper
-    const result = await new Promise<any>((resolve, reject) => {
+    interface CloudinaryResult { secure_url: string; public_id: string; }
+    const result = await new Promise<CloudinaryResult>((resolve, reject) => {
       cloudinary.uploader.upload_stream(
         {
           folder: 'qr-menu-system', // Optional: organize uploads
@@ -35,7 +36,8 @@ export async function POST(request: Request) {
         },
         (error, result) => {
           if (error) reject(error);
-          else resolve(result);
+          else if (!result) reject(new Error('Upload failed: No result'));
+          else resolve(result as unknown as CloudinaryResult);
         }
       ).end(buffer);
     });

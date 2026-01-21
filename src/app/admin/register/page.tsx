@@ -36,8 +36,8 @@ export default function RegisterPage() {
       // Successful registration & login
       router.push('/admin/dashboard');
       router.refresh();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError((err as Error).message);
     } finally {
       setLoading(false);
     }

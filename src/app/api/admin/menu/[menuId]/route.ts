@@ -27,8 +27,8 @@ export async function GET(
     if (!menu) return NextResponse.json({ error: 'Menu not found' }, { status: 404 });
 
     return NextResponse.json(menu);
-  } catch (error: any) {
-    if (error.message === 'Unauthorized') {
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
          return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
@@ -64,8 +64,8 @@ export async function PUT(
 
         return NextResponse.json(updatedMenu);
 
-    } catch (error: any) {
-         if (error.message === 'Unauthorized') {
+    } catch (error) {
+         if (error instanceof Error && error.message === 'Unauthorized') {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
         return NextResponse.json({ error: 'Failed to update menu' }, { status: 500 });
@@ -110,9 +110,8 @@ export async function DELETE(
         });
 
         return NextResponse.json({ message: 'Menu deleted successfully' });
-    } catch (error: any) {
-        console.error('Delete menu error:', error);
-        if (error.message === 'Unauthorized') {
+    } catch (error) {
+        if (error instanceof Error && error.message === 'Unauthorized') {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
         return NextResponse.json({ error: 'Failed to delete menu' }, { status: 500 });

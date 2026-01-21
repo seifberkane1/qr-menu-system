@@ -113,8 +113,9 @@ export async function POST(request: Request) {
 
   } catch (error) {
     if (error instanceof z.ZodError) {
+      const zodError = error as any;
       return NextResponse.json(
-        { error: error.errors[0].message },
+        { error: zodError.errors?.[0]?.message || zodError.message || 'Invalid input' },
         { status: 400 }
       );
     }

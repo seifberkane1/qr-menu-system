@@ -51,8 +51,8 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(menuItem, { status: 201 });
-  } catch (error: any) {
-    if (error.message === 'Unauthorized') {
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     console.error('Create Menu Item Error:', error);

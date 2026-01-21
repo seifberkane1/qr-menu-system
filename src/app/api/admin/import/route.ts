@@ -16,6 +16,15 @@ interface ImportRow {
     Available?: boolean | string;
 }
 
+interface ParsedItem {
+    name: string;
+    description: string;
+    price: number;
+    imageUrl?: string | null;
+    subcategory?: string | null;
+    isAvailable: boolean;
+}
+
 export async function POST(request: Request) {
     try {
         const user = await requireAuth();
@@ -46,7 +55,7 @@ export async function POST(request: Request) {
 
         // Validation & Grouping
         const errors: string[] = [];
-        const categoriesMap = new Map<string, any[]>();
+        const categoriesMap = new Map<string, ParsedItem[]>();
 
         rawData.forEach((row, index) => {
             const rowIndex = index + 2; // +2 because 1-based index and header row

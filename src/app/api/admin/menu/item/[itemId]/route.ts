@@ -26,8 +26,8 @@ export async function PUT(
     });
 
     return NextResponse.json(updatedItem);
-  } catch (error: any) {
-    if (error.message === 'Unauthorized') {
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     console.error("Update Item Error", error);
@@ -49,8 +49,8 @@ export async function DELETE(
             where: { id: itemId }
         });
         return NextResponse.json({ message: 'Item deleted' });
-    } catch (error: any) {
-        if (error.message === 'Unauthorized') {
+    } catch (error) {
+        if (error instanceof Error && error.message === 'Unauthorized') {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
         return NextResponse.json({ error: 'Failed to delete item' }, { status: 500 });
