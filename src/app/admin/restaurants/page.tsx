@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Building2, ExternalLink, Plus } from "lucide-react";
+import { toast } from 'sonner';
 
 interface Restaurant {
     id: string;
@@ -53,12 +54,13 @@ export default function RestaurantsPage() {
             if (res.ok) {
                 setCreateName('');
                 fetchRestaurants();
-                alert('Restaurant created successfully');
+                toast.success('Restaurant created successfully');
             } else {
-                alert('Failed to create restaurant');
+                toast.error('Failed to create restaurant');
             }
         } catch (error) {
             console.error(error);
+            toast.error('Failed to create restaurant');
         } finally {
             setCreating(false);
         }
@@ -76,10 +78,11 @@ export default function RestaurantsPage() {
                 // Hard reload to refresh layout/sidebar/context
                 window.location.href = '/admin/dashboard'; 
             } else {
-                alert('Failed to switch context');
+                toast.error('Failed to switch context');
             }
         } catch (error) {
             console.error(error);
+            toast.error('Failed to switch context');
         }
     };
 

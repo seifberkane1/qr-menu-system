@@ -82,11 +82,36 @@ export async function DELETE(
 
         const { menuId } = await params;
 
+        // Cascade delete: First get all categories, then delete items, then categories, then menu
+        const categories = await prisma.menuCategory.findMany({
+            where: { menuId },
+            select: { id: true }
+        });
+
+        // Delete all items in all categories
+        if (categories.length > 0) {
+            await prisma.menuItem.deleteMany({
+                where: {
+                    categoryId: {
+                        in: categories.map(c => c.id)
+                    }
+                }
+            });
+        }
+
+        // Delete all categories
+        await prisma.menuCategory.deleteMany({
+            where: { menuId }
+        });
+
+        // Finally delete the menu
         await prisma.menu.delete({
             where: { id: menuId } 
         });
-        return NextResponse.json({ message: 'Menu deleted' });
+
+        return NextResponse.json({ message: 'Menu deleted successfully' });
     } catch (error: any) {
+        console.error('Delete menu error:', error);
         if (error.message === 'Unauthorized') {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }

@@ -6,6 +6,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { Utensils, AlertCircle } from "lucide-react"
+import ExpandableMenuCard from "@/components/expandable-menu-card"
 
 // Types matching API response
 interface MenuItem {
@@ -135,32 +136,8 @@ export default async function PublicMenuPage({ params }: { params: Promise<{ res
                         <div key={sub}>
                              {sub !== 'General' && (
                                 <h3 className="text-lg font-semibold text-gray-600 mb-3 border-b pb-2">{sub}</h3>
-                            )}
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {groupedItems[sub].map((item) => (
-                                    <div key={item.id} className="p-4 flex gap-4 border rounded-lg hover:shadow-md transition-shadow bg-white items-start h-full">
-                                        <div className="flex-1 space-y-2">
-                                            <div className="flex justify-between items-start gap-2">
-                                                <h3 className="font-semibold text-gray-900 leading-tight">{item.name}</h3>
-                                                <span className="font-bold text-primary whitespace-nowrap">{Number(item.price).toFixed(2)} ETB</span>
-                                            </div>
-                                            {item.description && (
-                                                <p className="text-sm text-gray-500 line-clamp-3 leading-relaxed">{item.description}</p>
-                                            )}
-                                        </div>
-                                        {item.imageUrl && (
-                                            <div className="w-24 h-24 shrink-0 rounded-md overflow-hidden bg-gray-100 self-center md:self-start">
-                                                <img 
-                                                    src={item.imageUrl} 
-                                                    alt={item.name} 
-                                                    className="w-full h-full object-cover"
-                                                    loading="lazy"
-                                                />
-                                            </div>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
+                             )}
+                            <ExpandableMenuCard items={groupedItems[sub]} />
                         </div>
                     ))}
                     {category.items.length === 0 && (

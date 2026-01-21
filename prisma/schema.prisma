@@ -47,7 +47,7 @@ model Menu {
 model MenuCategory {
   id        String     @id @default(uuid())
   menuId    String
-  menu      Menu       @relation(fields: [menuId], references: [id])
+  menu      Menu       @relation(fields: [menuId], references: [id], onDelete: Cascade)
   name      String
   order     Int        @default(0)
   items     MenuItem[]
@@ -58,7 +58,7 @@ model MenuCategory {
 model MenuItem {
   id          String       @id @default(uuid())
   categoryId  String
-  category    MenuCategory @relation(fields: [categoryId], references: [id])
+  category    MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   name        String
   description String?
   price       Decimal      @db.Decimal(10, 2)

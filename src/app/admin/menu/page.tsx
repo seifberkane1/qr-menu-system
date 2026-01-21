@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Edit, Trash2, Plus, Upload, FileSpreadsheet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from 'sonner';
 
 interface Menu {
   id: string;
@@ -42,14 +43,18 @@ export default function AdminMenuPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this menu?')) return;
+    if (!window.confirm('Are you sure you want to delete this menu?')) return;
     try {
         const res = await fetch(`/api/admin/menu/${id}`, { method: 'DELETE' });
         if (res.ok) {
+            toast.success('Menu deleted successfully');
             fetchMenus();
+        } else {
+            toast.error('Failed to delete menu');
         }
     } catch (error) {
         console.error('Delete failed', error);
+        toast.error('Failed to delete menu');
     }
   };
 
@@ -67,18 +72,20 @@ export default function AdminMenuPage() {
         });
         
         if (res.ok) {
-            alert('Menu imported successfully!');
+            toast.success('Menu imported successfully!');
             fetchMenus();
         } else {
             const err = await res.json();
             if (err.details && Array.isArray(err.details)) {
-                alert(`Import failed:\n${err.details.join('\n')}`);
+                toast.error('Import failed', {
+                    description: err.details.join(', ')
+                });
             } else {
-                alert(`Import failed: ${err.error}`);
+                toast.error(`Import failed: ${err.error}`);
             }
         }
     } catch (error) {
-        alert('Import failed');
+        toast.error('Import failed');
     } finally {
         setUploading(false);
         // Reset input

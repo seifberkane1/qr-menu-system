@@ -43,6 +43,26 @@ export default async function AdminLayout({
             <Settings className="mr-3 h-5 w-5" />
             Settings
           </Link>
+          <Link href="/admin/profile" className="flex items-center p-3 text-gray-700 rounded hover:bg-gray-100">
+            <div className="h-5 w-5 mr-3 flex items-center justify-center">
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-5 w-5"
+                >
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                </svg>
+            </div>
+            My Profile
+          </Link>
           {user.role === 'SUPER_ADMIN' && (
               <Link href="/admin/restaurants" className="flex items-center p-3 text-blue-700 bg-blue-50 rounded hover:bg-blue-100 mt-4 border border-blue-200">
                 <Building2 className="mr-3 h-5 w-5" />

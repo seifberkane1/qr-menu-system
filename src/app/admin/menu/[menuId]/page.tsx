@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Save, Trash2, Upload, ImageIcon } from "lucide-react";
+import { ArrowLeft, Save, Trash2, Upload, ImageIcon, Plus } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { useParams } from "next/navigation";
+import { toast } from 'sonner';
 
 interface MenuItem {
   id: string;
@@ -38,8 +39,10 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
   const [menu, setMenu] = useState<MenuDetail | null>(null);
   const [loading, setLoading] = useState(true);
   
-  // Edit State
+  // Edit/Create State
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
@@ -66,6 +69,21 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
 
   const handleCancelEdit = () => {
     setEditingItem(null);
+    setIsCreating(false);
+    setSelectedCategoryId(null);
+  };
+
+  const handleAddNewItem = (categoryId: string) => {
+    setIsCreating(true);
+    setSelectedCategoryId(categoryId);
+    setEditingItem({
+      id: '',
+      name: '',
+      description: '',
+      price: 0,
+      isAvailable: true,
+      imageUrl: undefined
+    });
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -78,18 +96,42 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
     if (!editingItem) return;
     
     try {
-        const res = await fetch(`/api/admin/menu/item/${editingItem.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(editingItem)
-        });
+        if (isCreating) {
+            // Create new item
+            const res = await fetch('/api/admin/menu/item', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ...editingItem,
+                    categoryId: selectedCategoryId
+                })
+            });
 
-        if (res.ok) {
-            alert('Item updated successfully');
-            setEditingItem(null);
-            fetchMenu();
+            if (res.ok) {
+                toast.success('Item created successfully');
+                setEditingItem(null);
+                setIsCreating(false);
+                setSelectedCategoryId(null);
+                fetchMenu();
+            } else {
+                const errorData = await res.json();
+                toast.error(`Failed to create item: ${errorData.error || 'Unknown error'}`);
+            }
         } else {
-            alert('Failed to update item');
+            // Update existing item
+            const res = await fetch(`/api/admin/menu/item/${editingItem.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(editingItem)
+            });
+
+            if (res.ok) {
+                toast.success('Item updated successfully');
+                setEditingItem(null);
+                fetchMenu();
+            } else {
+                toast.error('Failed to update item');
+            }
         }
     } catch (error) {
         console.error('Save failed', error);
@@ -97,21 +139,50 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
   };
 
   const handleDeleteItem = async (itemId: string) => {
-    if (!confirm('Delete this item?')) return;
+    // Using window.confirm for critical actions
+    if (!window.confirm('Delete this item?')) return;
     try {
         const res = await fetch(`/api/admin/menu/item/${itemId}`, { method: 'DELETE' });
-        if (res.ok) fetchMenu();
+        if (res.ok) {
+            toast.success('Item deleted successfully');
+            fetchMenu();
+        } else {
+            toast.error('Failed to delete item');
+        }
     } catch (error) {
         console.error('Delete failed', error);
+        toast.error('Failed to delete item');
     }
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!editingItem || !e.target.files?.[0]) return;
+    const file = e.target.files?.[0];
+    if (!editingItem || !file) return;
+
+    // Client-side validation
+    const MAX_FILE_SIZE = 3 * 1024 * 1024; // 3MB
+    const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+    
+    // Validate file type
+    if (!ALLOWED_TYPES.includes(file.type)) {
+        toast.error('Invalid file type. Please upload a JPEG, PNG, WebP, or GIF image.');
+        e.target.value = ''; // Reset input
+        return;
+    }
+    
+    // Validate file size
+    if (file.size > MAX_FILE_SIZE) {
+        const sizeMB = (file.size / 1024 / 1024).toFixed(2);
+        toast.error(`File is too large (${sizeMB}MB). Maximum size is 3MB.`, {
+            description: 'Tip: Try compressing your image before uploading.'
+        });
+        e.target.value = ''; // Reset input
+        return;
+    }
 
     setUploading(true);
     const formData = new FormData();
-    formData.append('file', e.target.files[0]);
+    formData.append('file', file);
 
     try {
         const res = await fetch('/api/admin/upload', {
@@ -122,13 +193,17 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
         if (res.ok) {
             const data = await res.json();
             setEditingItem({ ...editingItem, imageUrl: data.url });
+            toast.success('Image uploaded successfully!');
         } else {
-            alert('Upload failed');
+            const errorData = await res.json().catch(() => ({ error: 'Upload failed' }));
+            toast.error(`Upload failed: ${errorData.error}`);
         }
     } catch (error) {
         console.error('Upload error', error);
+        toast.error('Network error during upload. Please check your connection and try again.');
     } finally {
         setUploading(false);
+        e.target.value = ''; // Reset input for next upload
     }
   };
 
@@ -144,7 +219,9 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
         
         if (res.ok) {
             setMenu({ ...menu, isActive: newStatus });
-            alert(newStatus ? 'Menu activated! Other menus deactivated.' : 'Menu deactivated.');
+            toast.success(newStatus ? 'Menu activated! Other menus deactivated.' : 'Menu deactivated.');
+        } else {
+            toast.error('Failed to update menu status');
         }
     } catch (error) {
         console.error('Failed to update status', error);
@@ -183,7 +260,18 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
         <div className="flex-1 space-y-8">
             {menu.categories.map((category) => (
                 <div key={category.id} className="space-y-4">
-                    <h2 className="text-xl font-semibold border-b pb-2">{category.name}</h2>
+                    <div className="flex items-center justify-between border-b pb-2">
+                        <h2 className="text-xl font-semibold">{category.name}</h2>
+                        <Button 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={() => handleAddNewItem(category.id)}
+                            className="gap-2"
+                        >
+                            <Plus size={16} />
+                            Add Item
+                        </Button>
+                    </div>
                     <div className="grid grid-cols-1 gap-4">
                         {category.items.map((item) => (
                             <Card key={item.id} className={`flex flex-row overflow-hidden ${editingItem?.id === item.id ? 'ring-2 ring-primary' : ''}`}>
@@ -223,7 +311,7 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
             {editingItem ? (
                 <div className="sticky top-8 bg-white rounded-lg border shadow-lg p-6 space-y-4">
                     <div className="flex justify-between items-center mb-2">
-                        <h3 className="font-bold">Edit Item</h3>
+                        <h3 className="font-bold">{isCreating ? 'Add New Item' : 'Edit Item'}</h3>
                         <Button variant="ghost" size="sm" onClick={handleCancelEdit}>Cancel</Button>
                     </div>
                     
@@ -238,8 +326,25 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
                     </div>
 
                     <div className="space-y-2">
-                        <Label>Price</Label>
-                        <Input type="number" name="price" value={editingItem.price} onChange={handleInputChange} />
+                        <Label>Price (ETB)</Label>
+                        <Input type="number" step="0.01" name="price" value={editingItem.price} onChange={handleInputChange} />
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label>Subcategory (Optional)</Label>
+                        <Input name="subcategory" value={(editingItem as any).subcategory || ''} onChange={handleInputChange} placeholder="e.g., Sandwiches, Beverages" />
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label className="flex items-center gap-2">
+                            <input 
+                                type="checkbox" 
+                                checked={editingItem.isAvailable} 
+                                onChange={(e) => setEditingItem({ ...editingItem, isAvailable: e.target.checked })}
+                                className="w-4 h-4"
+                            />
+                            Available
+                        </Label>
                     </div>
                     
                      <div className="space-y-2">
@@ -264,15 +369,18 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
                                 />
                             </div>
                         </div>
+                        <p className="text-xs text-gray-500 -mt-1">JPEG, PNG, WebP or GIF (Max 3MB)</p>
                     </div>
 
                     <div className="pt-4 flex gap-2">
                         <Button className="flex-1 gap-2" onClick={handleSaveItem}>
-                            <Save size={16} /> Save Changes
+                            <Save size={16} /> {isCreating ? 'Create Item' : 'Save Changes'}
                         </Button>
-                        <Button variant="destructive" size="icon" onClick={() => handleDeleteItem(editingItem.id)}>
-                            <Trash2 size={16} />
-                        </Button>
+                        {!isCreating && (
+                            <Button variant="destructive" size="icon" onClick={() => handleDeleteItem(editingItem.id)}>
+                                <Trash2 size={16} />
+                            </Button>
+                        )}
                     </div>
                 </div>
             ) : (
