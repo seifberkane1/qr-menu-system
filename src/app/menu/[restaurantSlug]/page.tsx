@@ -29,10 +29,13 @@ interface MenuData {
         name: string;
         slug: string;
         logo: string | null;
+        description: string | null;
+        coverImage: string | null;
     };
     menu: {
         id: string;
         title: string;
+        updatedAt: string;
         categories: MenuCategory[];
     };
 }
@@ -86,18 +89,21 @@ export default async function PublicMenuPage({ params }: { params: Promise<{ res
 
       {/* Hero / Banner Area (Optional) */}
       <div className="h-48 bg-slate-900 relative overflow-hidden flex items-center justify-center">
-            <div className="absolute inset-0 opacity-50 bg-[url('/Outdoor.png')] bg-cover bg-center"></div>
+            {restaurant.coverImage ? (
+                <div className="absolute inset-0 bg-cover bg-center opacity-60" style={{ backgroundImage: `url('${restaurant.coverImage}')` }}></div>
+            ) : (
+                <div className="absolute inset-0 opacity-50 bg-[url('/Outdoor.png')] bg-cover bg-center"></div>
+            )}
             <div className="relative z-10 text-white text-center p-4">
                 <Utensils className="h-12 w-12 mx-auto mb-2 opacity-80" />
-                <p className="text-sm opacity-90">Authentic Cuisine</p>
+                <p className="text-sm opacity-90">{restaurant.description || "Authentic Cuisine"}</p>
                 <p className="text-xs opacity-75 mt-1">@{restaurant.slug}</p>
             </div>
       </div>
 
      <div className="p-4 max-w-5xl mx-auto space-y-6 -mt-6 relative z-20">
         <div className="bg-white rounded-lg shadow-lg p-6 text-center">
-            <h2 className="text-2xl font-bold mb-1">{menu.title}</h2>
-            <p className="text-gray-500 text-sm">Explore our delicious offerings</p>
+            <p className="text-gray-500 font-medium">Menu updated: {new Date(menu.updatedAt).toLocaleDateString()} {new Date(menu.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
         </div>
 
         <Accordion type="multiple" defaultValue={menu.categories.map(c => c.id)} className="space-y-6">

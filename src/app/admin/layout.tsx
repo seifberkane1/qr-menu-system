@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { getAuthUser } from "@/lib/auth"
-import { LayoutDashboard, Menu, Users, Settings } from "lucide-react"
+import { LayoutDashboard, Menu, Users, Settings, Building2 } from "lucide-react"
 import { LogoutButton } from "@/components/logout-button"
 
 export default async function AdminLayout({
@@ -21,7 +21,7 @@ export default async function AdminLayout({
       {/* Sidebar */}
       <aside className="w-64 bg-white shadow-md hidden md:flex flex-col">
         <div className="p-6 border-b">
-          <h1 className="text-2xl font-bold text-gray-800">Tropical Cafe Admin</h1>
+          <h1 className="text-2xl font-bold text-gray-800">Admin Dashboard</h1>
           {user.email && (
             <p className="text-sm text-gray-600 mt-1">{user.email}</p>
           )}
@@ -43,6 +43,12 @@ export default async function AdminLayout({
             <Settings className="mr-3 h-5 w-5" />
             Settings
           </Link>
+          {user.role === 'SUPER_ADMIN' && (
+              <Link href="/admin/restaurants" className="flex items-center p-3 text-blue-700 bg-blue-50 rounded hover:bg-blue-100 mt-4 border border-blue-200">
+                <Building2 className="mr-3 h-5 w-5" />
+                All Restaurants
+              </Link>
+          )}
         </nav>
         <div className="p-4 border-t">
           <LogoutButton />
