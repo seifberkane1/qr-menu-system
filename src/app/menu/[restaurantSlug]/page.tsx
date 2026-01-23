@@ -1,11 +1,5 @@
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion"
 import { Utensils, AlertCircle } from "lucide-react"
-import ExpandableMenuCard from "@/components/expandable-menu-card"
+import { PublicMenuDisplay } from "@/components/public-menu-display"
 
 // Types matching API response
 interface MenuItem {
@@ -101,56 +95,7 @@ export default async function PublicMenuPage({ params }: { params: Promise<{ res
             </div>
       </div>
 
-     <div className="p-4 max-w-5xl mx-auto space-y-6 -mt-6 relative z-20">
-        <div className="bg-white rounded-lg shadow-lg p-6 text-center">
-            <p className="text-gray-500 font-medium">Menu updated: {new Date(menu.updatedAt).toLocaleDateString()} {new Date(menu.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
-        </div>
-
-        <Accordion type="multiple" defaultValue={menu.categories.map(c => c.id)} className="space-y-6">
-          {menu.categories.map((category) => {
-             // Group items by subcategory
-            const groupedItems: Record<string, MenuItem[]> = {};
-            category.items.forEach(item => {
-                const sub = item.subcategory || 'General';
-                if (!groupedItems[sub]) groupedItems[sub] = [];
-                groupedItems[sub].push(item);
-            });
-            
-            // Determine order: General first, then alphabetical or defined order
-            // Here we just sort subcategory keys alphabetically, moving 'General' to top if needed
-            const subcategories = Object.keys(groupedItems).sort((a, b) => {
-                if(a === 'General') return -1;
-                if(b === 'General') return 1;
-                return a.localeCompare(b);
-            });
-
-            return (
-            <AccordionItem key={category.id} value={category.id} className="bg-white rounded-lg shadow-sm border-none overflow-hidden">
-              <AccordionTrigger className="px-6 py-4 hover:no-underline bg-white">
-                <span className="text-xl font-bold text-gray-800">{category.name}</span>
-              </AccordionTrigger>
-              <AccordionContent className="px-6 pb-6">
-                <div className="space-y-8">
-                    {subcategories.map(sub => (
-                        <div key={sub}>
-                             {sub !== 'General' && (
-                                <h3 className="text-lg font-semibold text-gray-600 mb-3 border-b pb-2">{sub}</h3>
-                             )}
-                            <ExpandableMenuCard items={groupedItems[sub]} />
-                        </div>
-                    ))}
-                    {category.items.length === 0 && (
-                      <div className="text-center text-gray-400 italic py-4">No items in this category</div>
-                    )}
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-          )})}
-          {menu.categories.length === 0 && (
-              <div className="text-center py-8 text-gray-500">No categories found in this menu.</div>
-          )}
-        </Accordion>
-      </div>
+     <PublicMenuDisplay categories={menu.categories} updatedAt={menu.updatedAt} />
       
       <div className="text-center p-8 text-gray-400 text-sm">
         Powered by QR Menu System

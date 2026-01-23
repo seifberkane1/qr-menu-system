@@ -132,56 +132,58 @@ export default function AdminMenuPage() {
           <CardDescription>Review and manage your menus.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Title</TableHead>
-                <TableHead>Categories</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created At</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {menus.length === 0 ? (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                        No menus found. Create one or import from Excel.
-                    </TableCell>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Categories</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Created At</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ) : (
-                menus.map((menu) => (
-                    <TableRow key={menu.id}>
-                    <TableCell className="font-medium">{menu.title}</TableCell>
-                    <TableCell>{menu._count?.categories || 0}</TableCell>
-                    <TableCell>
-                        <Badge variant={menu.isActive ? "default" : "secondary"}>
-                            {menu.isActive ? "Active" : "Draft"}
-                        </Badge>
-                    </TableCell>
-                    <TableCell>{new Date(menu.createdAt).toLocaleDateString()}</TableCell>
-                    <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                        <Link href={`/admin/menu/${menu.id}`}>
-                            <Button variant="ghost" size="icon">
-                            <Edit className="h-4 w-4" />
-                            </Button>
-                        </Link>
-                        <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                            onClick={() => handleDelete(menu.id)}
-                        >
-                            <Trash2 className="h-4 w-4" />
-                        </Button>
-                        </div>
-                    </TableCell>
-                    </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {menus.length === 0 ? (
+                  <TableRow>
+                      <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                          No menus found. Create one or import from Excel.
+                      </TableCell>
+                  </TableRow>
+                ) : (
+                  menus.map((menu) => (
+                      <TableRow key={menu.id}>
+                      <TableCell className="font-medium whitespace-nowrap">{menu.title}</TableCell>
+                      <TableCell>{menu._count?.categories || 0}</TableCell>
+                      <TableCell>
+                          <Badge variant={menu.isActive ? "default" : "secondary"}>
+                              {menu.isActive ? "Active" : "Draft"}
+                          </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{new Date(menu.createdAt).toLocaleDateString()}</TableCell>
+                      <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                          <Link href={`/admin/menu/${menu.id}`}>
+                              <Button variant="ghost" size="icon">
+                              <Edit className="h-4 w-4" />
+                              </Button>
+                          </Link>
+                          <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                              onClick={() => handleDelete(menu.id)}
+                          >
+                              <Trash2 className="h-4 w-4" />
+                          </Button>
+                          </div>
+                      </TableCell>
+                      </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

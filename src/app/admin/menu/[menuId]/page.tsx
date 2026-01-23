@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useEffect, use, useCallback } from "react";
+import { useState, useEffect, use, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Save, Trash2, Upload, ImageIcon, Plus } from "lucide-react";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { MenuItemForm } from "@/components/menu-item-form";
+import { MenuSearchInput } from "@/components/menu-search-input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from 'sonner';
 
@@ -45,6 +46,19 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
+  // Screen size check for responsive behavior
+  const [isLargeScreen, setIsLargeScreen] = useState(false);
+
+  // Search state
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    const checkScreen = () => setIsLargeScreen(window.innerWidth >= 1024);
+    checkScreen();
+    window.addEventListener('resize', checkScreen);
+    return () => window.removeEventListener('resize', checkScreen);
+  }, []);
+
   const fetchMenu = useCallback(async () => {
     try {
       const res = await fetch(`/api/admin/menu/${menuId}`);
@@ -62,6 +76,30 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
   useEffect(() => {
     fetchMenu();
   }, [fetchMenu]);
+
+  // Filter categories based on search query
+  const filteredCategories = useMemo<MenuCategory[]>(() => {
+    if (!menu) return [];
+    if (!searchQuery.trim()) return menu.categories;
+
+    const lowQuery = searchQuery.toLowerCase();
+
+    return menu.categories.map(category => {
+        // Filter items in the category
+        const matchingItems = category.items.filter(item => 
+            item.name.toLowerCase().includes(lowQuery) || 
+            (item.description && item.description.toLowerCase().includes(lowQuery))
+        );
+
+        // Return new category object with filtered items
+        return {
+            ...category,
+            items: matchingItems
+        };
+    }).filter(category => category.items.length > 0 || (category.items.length === 0 && !searchQuery)); 
+    // ^ logic: if searching, only show categories with matches. If not searching, show all (although existing empty check handles that)
+  }, [menu, searchQuery]);
+
 
   const handleEditClick = (item: MenuItem) => {
     setEditingItem({ ...item });
@@ -231,10 +269,32 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
   if (loading) return <div className="p-8">Loading...</div>;
   if (!menu) return <div className="p-8">Menu not found</div>;
 
+  const renderForm = () => (
+    editingItem ? (
+        <div className="bg-white rounded-lg lg:border lg:shadow-lg p-6 lg:sticky lg:top-8">
+            <MenuItemForm 
+                item={editingItem}
+                isCreating={isCreating}
+                uploading={uploading}
+                onChange={handleInputChange}
+                onAvailableChange={(checked) => setEditingItem({ ...editingItem, isAvailable: checked })}
+                onImageUpload={handleImageUpload}
+                onSave={handleSaveItem}
+                onCancel={handleCancelEdit}
+                onDelete={handleDeleteItem}
+            />
+        </div>
+    ) : (
+        <div className="sticky top-8 bg-gray-50 rounded-lg border border-dashed p-8 text-center text-gray-500 hidden lg:block">
+            <p>Select an item to edit details or upload an image.</p>
+        </div>
+    )
+  );
+
   return (
-    <div className="p-8 space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+    <div className="p-4 md:p-8 space-y-6">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-4 w-full sm:w-auto">
              <Link href="/admin/menu">
             <Button variant="ghost" size="icon">
                 <ArrowLeft size={16} />
@@ -245,48 +305,60 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
             <Badge variant={menu.isActive ? "default" : "secondary"}>{menu.isActive ? 'Active' : 'Draft'}</Badge>
             </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 w-full sm:w-auto justify-end">
             <Button 
                 variant={menu.isActive ? "secondary" : "default"}
                 onClick={handleToggleActive}
+                className="w-full sm:w-auto"
             >
                 {menu.isActive ? 'Deactivate Menu' : 'Set as Active Menu'}
             </Button>
         </div>
       </div>
+      
+      {/* Search Bar */}
+      <div className="max-w-md">
+        <MenuSearchInput 
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search items..."
+        />
+      </div>
 
-      <div className="flex gap-6">
+      <div className="flex flex-col lg:flex-row gap-6">
         {/* Main Content: Categories & Items */}
-        <div className="flex-1 space-y-8">
-            {menu.categories.map((category) => (
+        <div className="flex-1 space-y-8 min-w-0">
+            {filteredCategories.map((category) => (
                 <div key={category.id} className="space-y-4">
                     <div className="flex items-center justify-between border-b pb-2">
                         <h2 className="text-xl font-semibold">{category.name}</h2>
-                        <Button 
-                            variant="outline" 
-                            size="sm" 
-                            onClick={() => handleAddNewItem(category.id)}
-                            className="gap-2"
-                        >
-                            <Plus size={16} />
-                            Add Item
-                        </Button>
+                        {!searchQuery && (
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => handleAddNewItem(category.id)}
+                                className="gap-2"
+                            >
+                                <Plus size={16} />
+                                Add Item
+                            </Button>
+                        )}
                     </div>
                     <div className="grid grid-cols-1 gap-4">
                         {category.items.map((item) => (
                             <Card key={item.id} className={`flex flex-row overflow-hidden ${editingItem?.id === item.id ? 'ring-2 ring-primary' : ''}`}>
-                                <div className="w-32 h-32 bg-gray-100 shrink-0 relative flex items-center justify-center">
+                                <div className="w-24 h-24 sm:w-32 sm:h-32 bg-gray-100 shrink-0 relative flex items-center justify-center">
                                     {item.imageUrl ? (
                                         <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
                                     ) : (
                                         <ImageIcon className="text-gray-400" />
                                     )}
                                 </div>
-                                <div className="p-4 flex-1 flex flex-col justify-between">
+                                <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between overflow-hidden">
                                     <div>
-                                        <div className="flex justify-between items-start">
-                                            <h3 className="font-semibold">{item.name}</h3>
-                                            <span className="font-mono">{item.price} ETB</span>
+                                        <div className="flex justify-between items-start gap-2">
+                                            <h3 className="font-semibold truncate">{item.name}</h3>
+                                            <span className="font-mono whitespace-nowrap">{item.price} ETB</span>
                                         </div>
                                         <p className="text-sm text-gray-500 line-clamp-2 mt-1">{item.description}</p>
                                     </div>
@@ -299,96 +371,46 @@ export default function MenuDetailPage({ params }: { params: Promise<{ menuId: s
                     </div>
                 </div>
             ))}
-            {menu.categories.length === 0 && (
+            {filteredCategories.length === 0 && (
                 <div className="text-gray-500 text-center py-12 border-2 border-dashed rounded-lg">
-                    No categories found. Import a menu or add categories.
+                    {searchQuery ? `No items found matching "${searchQuery}"` : "No categories found. Import a menu or add categories."}
                 </div>
             )}
         </div>
 
-        {/* Sidebar: Edit Form */}
-        <div className="w-96 shrink-0">
-            {editingItem ? (
-                <div className="sticky top-8 bg-white rounded-lg border shadow-lg p-6 space-y-4">
-                    <div className="flex justify-between items-center mb-2">
-                        <h3 className="font-bold">{isCreating ? 'Add New Item' : 'Edit Item'}</h3>
-                        <Button variant="ghost" size="sm" onClick={handleCancelEdit}>Cancel</Button>
-                    </div>
-                    
-                    <div className="space-y-2">
-                        <Label>Name</Label>
-                        <Input name="name" value={editingItem.name} onChange={handleInputChange} />
-                    </div>
+        {/* Desktop Sidebar: Edit Form */}
+        <div className="hidden lg:block w-96 shrink-0">
+            {renderForm()}
+        </div>
 
-                    <div className="space-y-2">
-                         <Label>Description</Label>
-                         <Textarea name="description" value={editingItem.description} onChange={handleInputChange} />
-                    </div>
-
-                    <div className="space-y-2">
-                        <Label>Price (ETB)</Label>
-                        <Input type="number" step="0.01" name="price" value={editingItem.price} onChange={handleInputChange} />
-                    </div>
-
-                    <div className="space-y-2">
-                        <Label>Subcategory (Optional)</Label>
-                        <Input name="subcategory" value={editingItem.subcategory || ''} onChange={handleInputChange} placeholder="e.g., Sandwiches, Beverages" />
-                    </div>
-
-                    <div className="space-y-2">
-                        <Label className="flex items-center gap-2">
-                            <input 
-                                type="checkbox" 
-                                checked={editingItem.isAvailable} 
-                                onChange={(e) => setEditingItem({ ...editingItem, isAvailable: e.target.checked })}
-                                className="w-4 h-4"
+        {/* Mobile Drawer (Sheet): Edit Form */}
+        {!isLargeScreen && (
+            <Sheet open={!!editingItem} onOpenChange={(open) => !open && handleCancelEdit()}>
+                <SheetContent className="w-full sm:w-[540px] overflow-y-auto" side="bottom">
+                    <SheetTitle>{isCreating ? 'Add New Item' : 'Edit Item'}</SheetTitle>
+                     {/* We need to pass the form but without the wrapper that has sticky. 
+                         Also, MenuItemForm header 'Edit Item' might be redundant if we have SheetTitle, 
+                         but it has the Cancel button. We can keep it or hide it via CSS. 
+                     */}
+                     <div className="mt-4 pb-8 px-6">
+                         {editingItem && (
+                            <MenuItemForm 
+                                item={editingItem}
+                                isCreating={isCreating}
+                                uploading={uploading}
+                                onChange={handleInputChange}
+                                onAvailableChange={(checked) => setEditingItem({ ...editingItem, isAvailable: checked })}
+                                onImageUpload={handleImageUpload}
+                                onSave={handleSaveItem}
+                                onCancel={handleCancelEdit}
+                                onDelete={handleDeleteItem}
+                                hideHeader={true}
                             />
-                            Available
-                        </Label>
-                    </div>
-                    
-                     <div className="space-y-2">
-                        <Label>Image</Label>
-                        <div className="flex gap-2 items-center">
-                             {editingItem.imageUrl && (
-                                <div className="w-12 h-12 bg-gray-100 rounded overflow-hidden">
-                                     <img src={editingItem.imageUrl} className="w-full h-full object-cover" />
-                                </div>
-                             )}
-                            <div className="relative overflow-hidden">
-                                <Button variant="secondary" size="sm" disabled={uploading} className="gap-2">
-                                    <Upload size={14} />
-                                    {uploading ? 'Uploading...' : 'Upload New'}
-                                </Button>
-                                <input 
-                                    type="file" 
-                                    className="absolute inset-0 opacity-0 cursor-pointer" 
-                                    accept="image/*" 
-                                    onChange={handleImageUpload}
-                                    disabled={uploading}
-                                />
-                            </div>
-                        </div>
-                        <p className="text-xs text-gray-500 -mt-1">JPEG, PNG, WebP or GIF (Max 3MB)</p>
-                    </div>
-
-                    <div className="pt-4 flex gap-2">
-                        <Button className="flex-1 gap-2" onClick={handleSaveItem}>
-                            <Save size={16} /> {isCreating ? 'Create Item' : 'Save Changes'}
-                        </Button>
-                        {!isCreating && (
-                            <Button variant="destructive" size="icon" onClick={() => handleDeleteItem(editingItem.id)}>
-                                <Trash2 size={16} />
-                            </Button>
-                        )}
-                    </div>
-                </div>
-            ) : (
-                <div className="sticky top-8 bg-gray-50 rounded-lg border border-dashed p-8 text-center text-gray-500">
-                    <p>Select an item to edit details or upload an image.</p>
-                </div>
-            )}
-        </div>
+                         )}
+                     </div>
+                </SheetContent>
+            </Sheet>
+        )}
       </div>
     </div>
   );
