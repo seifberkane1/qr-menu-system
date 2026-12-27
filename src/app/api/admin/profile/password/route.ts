@@ -2,48 +2,48 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+
+const passwordSchema = z.object({
+  currentPassword: z.string().min(1).max(256),
+  newPassword: z.string().min(12).max(128),
+});
 
 export async function PUT(request: Request) {
   try {
     const user = await requireAuth();
-
     const body = await request.json();
-    const { currentPassword, newPassword } = body;
+    const parsed = passwordSchema.safeParse(body);
 
-    if (!currentPassword || !newPassword) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Current and new password are required' },
+        { error: 'New password must be between 12 and 128 characters' },
         { status: 400 }
       );
     }
-    
-    // 1. Fetch user to get current password hash
+
+    const { currentPassword, newPassword } = parsed.data;
     const dbUser = await prisma.user.findUnique({
-        where: { id: user.userId }
+      where: { id: user.userId },
+      select: { passwordHash: true },
     });
 
     if (!dbUser) {
-        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // 2. Validate current password
     const isPasswordValid = await bcrypt.compare(currentPassword, dbUser.passwordHash);
-    
     if (!isPasswordValid) {
-         return NextResponse.json({ error: 'Incorrect current password' }, { status: 400 });
+      return NextResponse.json({ error: 'Incorrect current password' }, { status: 400 });
     }
 
-    // 3. Hash new password
-    const passwordHash = await bcrypt.hash(newPassword, 10);
-
-    // 4. Update user
+    const passwordHash = await bcrypt.hash(newPassword, 12);
     await prisma.user.update({
-        where: { id: user.userId },
-        data: { passwordHash }
+      where: { id: user.userId },
+      data: { passwordHash },
     });
 
     return NextResponse.json({ message: 'Password updated successfully' });
-
   } catch (error) {
     console.error('Password Change Error:', error);
     return NextResponse.json({ error: 'Failed to update password' }, { status: 500 });
