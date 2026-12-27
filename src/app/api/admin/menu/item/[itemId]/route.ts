@@ -4,12 +4,14 @@ import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 
 const updateItemSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  description: z.string().max(1000).optional().nullable(),
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().max(1000).nullable().optional(),
   price: z.union([z.number(), z.string().trim().min(1)]).transform(Number)
-    .refine((value) => Number.isFinite(value) && value >= 0 && value <= 99999999.99),
+    .refine((value) => Number.isFinite(value) && value >= 0 && value <= 99999999.99).optional(),
   isAvailable: z.boolean().optional(),
-  imageUrl: z.string().url().max(2048).optional().nullable(),
+  imageUrl: z.string().url().max(2048).nullable().optional(),
+}).refine((data) => Object.keys(data).length > 0, {
+  message: 'At least one field must be provided',
 });
 
 export async function PUT(
@@ -29,18 +31,20 @@ export async function PUT(
     }
     const body = parsed.data;
 
+    const data = {
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.description !== undefined ? { description: body.description } : {}),
+      ...(body.price !== undefined ? { price: body.price } : {}),
+      ...(body.isAvailable !== undefined ? { isAvailable: body.isAvailable } : {}),
+      ...(body.imageUrl !== undefined ? { imageUrl: body.imageUrl } : {}),
+    };
+
     const result = await prisma.menuItem.updateMany({
       where: {
         id: itemId,
         category: { menu: { restaurantId: user.restaurantId } },
       },
-      data: {
-        name: body.name.trim(),
-        description: typeof body.description === 'string' ? body.description : null,
-        price: body.price,
-        isAvailable: body.isAvailable ?? true,
-        imageUrl: body.imageUrl || null,
-      },
+      data,
     });
 
     if (result.count === 0) {
