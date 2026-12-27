@@ -3,6 +3,11 @@ import { requireAuth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { signToken } from '@/lib/jwt';
 import { cookies } from 'next/headers';
+import { z } from 'zod';
+
+const switchSchema = z.object({
+    restaurantId: z.string().uuid(),
+});
 
 export async function POST(request: Request) {
     try {
@@ -11,48 +16,48 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { restaurantId } = await request.json();
-        
-        if (!restaurantId) {
-             return NextResponse.json({ error: 'Restaurant ID required' }, { status: 400 });
+        const parsed = switchSchema.safeParse(await request.json());
+        if (!parsed.success) {
+            return NextResponse.json({ error: 'A valid restaurant ID is required' }, { status: 400 });
         }
 
         const restaurant = await prisma.restaurant.findUnique({
-            where: { id: restaurantId }
+            where: { id: parsed.data.restaurantId },
+            select: { id: true, name: true, slug: true, logo: true },
         });
 
         if (!restaurant) {
-             return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
+            return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
         }
 
-        // Update User Preference in DB (Optional but good for persistence)
-        await prisma.user.update({
-            where: { id: user.userId }, // verifyToken returns 'userId', prisma uses 'id'
-            data: { restaurantId: restaurantId }
+        const updatedUser = await prisma.user.update({
+            where: { id: user.userId },
+            data: { restaurantId: restaurant.id },
+            select: { id: true, email: true, role: true, restaurantId: true },
         });
 
-        // Generate NEW Token
         const newToken = signToken({
-            userId: user.userId,
-            email: user.email,
-            role: user.role,
-            restaurantId: restaurantId
+            userId: updatedUser.id,
+            email: updatedUser.email,
+            role: updatedUser.role,
+            restaurantId: updatedUser.restaurantId,
         });
 
-        // Set Cookie
         const cookieStore = await cookies();
         cookieStore.set('auth-token', newToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'lax',
-            maxAge: 60 * 60 * 24 * 7, // 7 days
+            maxAge: 60 * 60 * 24 * 7,
             path: '/',
         });
 
         return NextResponse.json({ success: true, restaurant });
-
     } catch (error) {
-        console.error('Switch error:', error);
-        return NextResponse.json({ error: 'Switch failed' }, { status: 500 });
+        if (error instanceof Error && error.message === 'Unauthorized') {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        console.error('Switch restaurant error:', error);
+        return NextResponse.json({ error: 'Failed to switch restaurant' }, { status: 500 });
     }
 }
