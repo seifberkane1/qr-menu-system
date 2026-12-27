@@ -2,31 +2,50 @@ name: CI
 
 on:
   push:
-    branches: [master, security/hardening]
+    branches:
+      - master
+      - security/hardening
   pull_request:
-    branches: [master]
+    branches:
+      - master
+      - security/hardening
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
+    name: Install, validate, lint and build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/qr_menu_ci
-      JWT_SECRET: ci-only-secret-that-is-at-least-32-characters-long
-      NODE_ENV: production
+      JWT_SECRET: ci-only-secret-not-used-in-production-0123456789
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Setup Node.js
+
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
       - name: Install dependencies
         run: npm ci
+
       - name: Generate Prisma Client
         run: npx prisma generate
-      - name: Lint
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      - name: Run ESLint
         run: npm run lint
-      - name: Build
+
+      - name: Build Next.js application
         run: npm run build
