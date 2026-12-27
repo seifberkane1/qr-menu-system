@@ -18,21 +18,28 @@ export async function GET(
         name: true,
         slug: true,
         logo: true,
+        description: true,
+        coverImage: true,
         menus: {
           where: { isActive: true },
           take: 1,
           orderBy: { updatedAt: 'desc' },
           select: {
+            id: true,
             title: true,
+            updatedAt: true,
             categories: {
               orderBy: { order: 'asc' },
               select: {
+                id: true,
                 name: true,
                 order: true,
                 items: {
                   where: { isAvailable: true },
                   orderBy: { createdAt: 'asc' },
                   select: {
+                    id: true,
+                    isAvailable: true,
                     name: true,
                     description: true,
                     price: true,
@@ -61,6 +68,8 @@ export async function GET(
         name: restaurant.name,
         slug: restaurant.slug,
         logo: restaurant.logo,
+        description: restaurant.description,
+        coverImage: restaurant.coverImage,
       },
       menu: activeMenu,
     });
