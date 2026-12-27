@@ -2,117 +2,68 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { v2 as cloudinary } from 'cloudinary';
 
-// Configure route to handle larger file uploads
 export const runtime = 'nodejs';
-export const maxDuration = 30; // 30 seconds max execution time
+export const maxDuration = 30;
+const MAX_FILE_SIZE = 3 * 1024 * 1024;
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
-// Cloudinary is automatically configured if CLOUDINARY_URL is present in env
 if (process.env.CLOUDINARY_URL) {
-    cloudinary.config({
-        secure: true
-    });
-} else {
-    console.error('CLOUDINARY_URL is not set');
+  cloudinary.config({ secure: true });
 }
 
-// Maximum file size: 3MB
-const MAX_FILE_SIZE = 3 * 1024 * 1024;
-
-// Allowed file types
-const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
+function hasValidImageSignature(buffer: Buffer, mimeType: string): boolean {
+  if (mimeType === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (mimeType === 'image/png') return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mimeType === 'image/gif') return buffer.length >= 6 && ['GIF87a', 'GIF89a'].includes(buffer.subarray(0, 6).toString('ascii'));
+  if (mimeType === 'image/webp') return buffer.length >= 12 && buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+  return false;
+}
 
 export async function POST(request: Request) {
   try {
     const user = await requireAuth();
-    if (user.role !== 'ADMIN') {
+    if (user.role !== 'ADMIN' || !user.restaurantId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const formData = await request.formData();
-    const file = formData.get('file') as File;
-
-    if (!file) {
+    const file = formData.get('file');
+    if (!file || typeof file === 'string') {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
-
-    // Validate file type
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      return NextResponse.json(
-        { error: `Invalid file type. Allowed types: ${ALLOWED_TYPES.join(', ')}` },
-        { status: 400 }
-      );
+    if (!ALLOWED_TYPES.has(file.type)) {
+      return NextResponse.json({ error: 'Only JPEG, PNG, WebP, and GIF images are allowed' }, { status: 400 });
+    }
+    if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: 'Image must be between 1 byte and 3 MB' }, { status: 400 });
     }
 
-    // Validate file size
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        { error: `File too large. Maximum size: ${MAX_FILE_SIZE / 1024 / 1024}MB` },
-        { status: 400 }
-      );
+    const buffer = Buffer.from(await file.arrayBuffer());
+    if (!hasValidImageSignature(buffer, file.type)) {
+      return NextResponse.json({ error: 'File content does not match an allowed image type' }, { status: 400 });
     }
 
-    // Convert file to buffer
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    interface CloudinaryResult { secure_url: string; public_id: string; }
-
-    // Upload to Cloudinary using a promise wrapper with timeout
-    const uploadPromise = new Promise<CloudinaryResult>((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
+    const result = await new Promise<{ secure_url: string; public_id: string }>((resolve, reject) => {
+      cloudinary.uploader.upload_stream(
         {
           folder: 'qr-menu-system',
-          resource_type: 'auto',
-          transformation: [
-            { width: 1000, height: 1000, crop: 'limit' }, // Limit max dimensions
-            { quality: 'auto:good' } // Auto optimize quality
-          ]
+          resource_type: 'image',
+          transformation: [{ width: 1000, height: 1000, crop: 'limit' }, { quality: 'auto:good' }],
         },
-        (error, result) => {
-          if (error) {
-            console.error('Cloudinary upload error:', error);
-            reject(error);
-          } else if (!result) {
-            reject(new Error('Upload failed: No result'));
-          } else {
-            resolve(result as unknown as CloudinaryResult);
-          }
-        }
-      );
-      uploadStream.end(buffer);
+        (error, uploaded) => {
+          if (error) reject(error);
+          else if (!uploaded) reject(new Error('Upload failed: no result'));
+          else resolve({ secure_url: uploaded.secure_url, public_id: uploaded.public_id });
+        },
+      ).end(buffer);
     });
 
-    // Add timeout to prevent hanging
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Upload timeout')), 30000) // 30 second timeout
-    );
-
-    const result = (await Promise.race([uploadPromise, timeoutPromise])) as CloudinaryResult;
-
-    return NextResponse.json({
-      success: true,
-      url: result.secure_url,
-      publicId: result.public_id,
-    });
-
+    return NextResponse.json({ success: true, url: result.secure_url, publicId: result.public_id });
   } catch (error) {
-    console.error('Upload Error:', error);
-    
-    // Provide specific error messages
-    let errorMessage = 'Upload failed';
-    const err = error as Error & { code?: string; http_code?: number };
-
-    if (err.message === 'Upload timeout') {
-      errorMessage = 'Upload timed out. Please try with a smaller file.';
-    } else if (err.code === 'ECONNRESET') {
-      errorMessage = 'Connection lost during upload. Please check your internet connection and try again.';
-    } else if (err.http_code) {
-      errorMessage = `Cloudinary error: ${err.message}`;
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 500 }
-    );
+    console.error('Upload Error:', error);
+    return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 }
