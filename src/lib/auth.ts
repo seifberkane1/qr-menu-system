@@ -10,9 +10,7 @@ export async function getAuthUser(): Promise<JWTPayload | null> {
   const tokenUser = verifyToken(token);
   if (!tokenUser) return null;
 
-  // Do not trust role or tenant membership indefinitely from a JWT.
-  // Re-read the account so disabled/deleted users and changed permissions
-  // take effect immediately rather than waiting for token expiry.
+  // The account and role always come from the database.
   const dbUser = await prisma.user.findUnique({
     where: { id: tokenUser.userId },
     select: { id: true, email: true, role: true, restaurantId: true },
@@ -20,11 +18,23 @@ export async function getAuthUser(): Promise<JWTPayload | null> {
 
   if (!dbUser || dbUser.email !== tokenUser.email) return null;
 
+  // SUPER_ADMIN may select a tenant per session. Never persist this
+  // selection to the user's account, which would affect other sessions.
+  let restaurantId = dbUser.restaurantId;
+  if (dbUser.role === 'SUPER_ADMIN' && tokenUser.restaurantId) {
+    const selectedRestaurant = await prisma.restaurant.findUnique({
+      where: { id: tokenUser.restaurantId },
+      select: { id: true },
+    });
+    if (!selectedRestaurant) return null;
+    restaurantId = selectedRestaurant.id;
+  }
+
   return {
     userId: dbUser.id,
     email: dbUser.email,
     role: dbUser.role,
-    restaurantId: dbUser.restaurantId,
+    restaurantId,
   };
 }
 
