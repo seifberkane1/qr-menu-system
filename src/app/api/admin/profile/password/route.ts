@@ -12,8 +12,7 @@ const passwordSchema = z.object({
 export async function PUT(request: Request) {
   try {
     const user = await requireAuth();
-    const body = await request.json();
-    const parsed = passwordSchema.safeParse(body);
+    const parsed = passwordSchema.safeParse(await request.json());
 
     if (!parsed.success) {
       return NextResponse.json(
@@ -45,6 +44,9 @@ export async function PUT(request: Request) {
 
     return NextResponse.json({ message: 'Password updated successfully' });
   } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     console.error('Password Change Error:', error);
     return NextResponse.json({ error: 'Failed to update password' }, { status: 500 });
   }
