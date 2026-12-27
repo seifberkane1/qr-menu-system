@@ -6,80 +6,58 @@ import { z } from 'zod';
 import { cookies } from 'next/headers';
 
 const registerSchema = z.object({
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-  restaurantName: z.string().min(2, 'Restaurant name is required'),
-  // Slug can be auto-generated or provided. Let's auto-generate from name if not provided, or strict validation if provided.
-  // For simplicity, let's derive it or require unique.
+  email: z.string().email().max(254),
+  password: z.string().min(12).max(128),
+  restaurantName: z.string().trim().min(2).max(100),
 });
 
 export async function POST(request: Request) {
+  // Public registration creates a restaurant administrator. Keep it disabled
+  // unless the operator deliberately enables this onboarding model.
+  if (process.env.ALLOW_PUBLIC_REGISTRATION !== 'true') {
+    return NextResponse.json({ error: 'Registration is currently closed' }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
-    const { email, password, restaurantName } = registerSchema.parse(body);
-
-    // 1. Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (existingUser) {
-      return NextResponse.json(
-        { error: 'User with this email already exists' },
-        { status: 409 }
-      );
+    const parsed = registerSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid input' }, { status: 400 });
     }
 
-    // 2. Generate Slug
-    // Simple slugify: lowercase, replace spaces with hyphens, remove non-alphanumeric
-    let slug = restaurantName
-      .toLowerCase()
-      .trim()
+    const email = parsed.data.email.trim().toLowerCase();
+    const password = parsed.data.password;
+    const restaurantName = parsed.data.restaurantName;
+
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (existingUser) {
+      return NextResponse.json({ error: 'User with this email already exists' }, { status: 409 });
+    }
+
+    let slug = restaurantName.toLowerCase().trim()
       .replace(/[^\w\s-]/g, '')
       .replace(/[\s_-]+/g, '-')
       .replace(/^-+|-+$/g, '');
 
-    // Ensure slug is unique
-    let slugUnique = false;
-    let counter = 0;
-    while (!slugUnique) {
-      const currentSlug = counter === 0 ? slug : `${slug}-${counter}`;
-      const existingRestaurant = await prisma.restaurant.findUnique({
-        where: { slug: currentSlug },
-      });
-      if (!existingRestaurant) {
-        slug = currentSlug;
-        slugUnique = true;
-      } else {
-        counter++;
-      }
+    if (!slug) {
+      return NextResponse.json({ error: 'Restaurant name cannot create a valid URL slug' }, { status: 400 });
     }
 
-    // 3. Hash Password
-    const passwordHash = await bcrypt.hash(password, 10);
+    let counter = 0;
+    while (await prisma.restaurant.findUnique({ where: { slug: counter === 0 ? slug : `${slug}-${counter}` } })) {
+      counter++;
+    }
+    if (counter > 0) slug = `${slug}-${counter}`;
 
-    // 4. Create Restaurant and User (Transaction)
+    const passwordHash = await bcrypt.hash(password, 12);
     const { user, restaurant } = await prisma.$transaction(async (tx) => {
-      const newRestaurant = await tx.restaurant.create({
-        data: {
-          name: restaurantName,
-          slug: slug,
-        },
-      });
-
+      const newRestaurant = await tx.restaurant.create({ data: { name: restaurantName, slug } });
       const newUser = await tx.user.create({
-        data: {
-          email,
-          passwordHash,
-          role: 'ADMIN', // First user is Admin
-          restaurantId: newRestaurant.id,
-        },
+        data: { email, passwordHash, role: 'ADMIN', restaurantId: newRestaurant.id },
       });
-
       return { user: newUser, restaurant: newRestaurant };
     });
 
-    // 5. Create Token & Login
     const token = signToken({
       userId: user.id,
       email: user.email,
@@ -92,38 +70,17 @@ export async function POST(request: Request) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      maxAge: 60 * 60 * 24 * 7,
       path: '/',
     });
 
     return NextResponse.json({
       success: true,
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-        restaurantId: user.restaurantId,
-      },
-      restaurant: {
-        id: restaurant.id,
-        name: restaurant.name,
-        slug: restaurant.slug,
-      },
+      user: { id: user.id, email: user.email, role: user.role, restaurantId: user.restaurantId },
+      restaurant: { id: restaurant.id, name: restaurant.name, slug: restaurant.slug },
     });
-
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      const zodError = error as any;
-      return NextResponse.json(
-        { error: zodError.errors?.[0]?.message || zodError.message || 'Invalid input' },
-        { status: 400 }
-      );
-    }
-
     console.error('Registration Error:', error);
-    return NextResponse.json(
-      { error: 'Registration failed' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Registration failed' }, { status: 500 });
   }
 }
