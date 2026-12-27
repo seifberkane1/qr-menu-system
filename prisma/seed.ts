@@ -4,32 +4,40 @@ import bcrypt from 'bcryptjs'
 const prisma = new PrismaClient()
 
 async function main() {
-  // 1. Create Restaurant
+  const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase()
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD
+
+  if (!adminEmail || !adminPassword || adminPassword.length < 12) {
+    throw new Error('Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD (at least 12 characters) before running the seed.')
+  }
+
   const restaurant = await prisma.restaurant.upsert({
     where: { slug: 'tropical-cafe' },
     update: {},
-    create: {
-      name: 'Tropical Cafe',
-      slug: 'tropical-cafe',
-    }
+    create: { name: 'Tropical Cafe', slug: 'tropical-cafe' },
   })
-  console.log({ restaurant })
 
-  // 2. Create Admin User linked to Restaurant
-  const passwordHash = await bcrypt.hash('password', 10)
+  const passwordHash = await bcrypt.hash(adminPassword, 12)
   const admin = await prisma.user.upsert({
-    where: { email: 'admin@tropicalcafe.com' },
+    where: { email: adminEmail },
     update: {},
     create: {
-      email: 'admin@tropicalcafe.com',
+      email: adminEmail,
       passwordHash,
       role: 'ADMIN',
-      restaurantId: restaurant.id
+      restaurantId: restaurant.id,
     },
   })
-  console.log({ admin })
+  console.log({ restaurantId: restaurant.id, adminId: admin.id })
 
-  // 3. Create Menu linked to Restaurant
+  const existingMenu = await prisma.menu.findFirst({
+    where: { restaurantId: restaurant.id, title: 'Main Menu' },
+  })
+  if (existingMenu) {
+    console.log({ menuId: existingMenu.id, message: 'Main Menu already exists; leaving it unchanged.' })
+    return
+  }
+
   const menu = await prisma.menu.create({
     data: {
       title: 'Main Menu',
@@ -42,55 +50,32 @@ async function main() {
             order: 1,
             items: {
               create: [
-                {
-                  name: 'Garlic Bread',
-                  description: 'Toasted with herbs and olive oil.',
-                  price: 5.50,
-                  imageUrl: 'https://placehold.co/600x400?text=Bread'
-                },
-                {
-                  name: 'Bruschetta',
-                  description: 'Vine tomatoes, fresh basil, garlic on toasted ciabatta.',
-                  price: 7.00,
-                  imageUrl: 'https://placehold.co/600x400?text=Bruschetta'
-                }
-              ]
-            }
+                { name: 'Garlic Bread', description: 'Toasted with herbs and olive oil.', price: 5.5, imageUrl: 'https://placehold.co/600x400?text=Bread' },
+                { name: 'Bruschetta', description: 'Vine tomatoes, fresh basil, garlic on toasted ciabatta.', price: 7, imageUrl: 'https://placehold.co/600x400?text=Bruschetta' },
+              ],
+            },
           },
           {
             name: 'Pizza',
             order: 2,
             items: {
               create: [
-                {
-                  name: 'Margherita',
-                  description: 'San Marzano tomato, mozzarella di bufala, basil.',
-                  price: 12.00,
-                  imageUrl: 'https://placehold.co/600x400?text=Pizza'
-                },
-                {
-                   name: 'Pepperoni',
-                   description: 'Spicy pepperoni, mozzarella, tomato sauce.',
-                   price: 14.50,
-                   imageUrl: 'https://placehold.co/600x400?text=Pepperoni'
-                }
-              ]
-            }
-          }
-        ]
-      }
-    }
+                { name: 'Margherita', description: 'San Marzano tomato, mozzarella di bufala, basil.', price: 12, imageUrl: 'https://placehold.co/600x400?text=Pizza' },
+                { name: 'Pepperoni', description: 'Spicy pepperoni, mozzarella, tomato sauce.', price: 14.5, imageUrl: 'https://placehold.co/600x400?text=Pepperoni' },
+              ],
+            },
+          },
+        ],
+      },
+    },
   })
-  
-  console.log({ menu })
+  console.log({ menuId: menu.id })
 }
 
 main()
-  .then(async () => {
-    await prisma.$disconnect()
-  })
-  .catch(async (e) => {
-    console.error(e)
+  .then(async () => { await prisma.$disconnect() })
+  .catch(async (error) => {
+    console.error(error)
     await prisma.$disconnect()
     process.exit(1)
   })
