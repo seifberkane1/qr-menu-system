@@ -8,21 +8,44 @@ export async function PUT(
 ) {
   try {
     const user = await requireAuth();
-    if (user.role !== 'ADMIN') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'ADMIN' || !user.restaurantId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
     const { itemId } = await params;
     const body = await request.json();
-    const { name, description, price, isAvailable, imageUrl } = body;
+    const price = Number(body.price);
 
-    const updatedItem = await prisma.menuItem.update({
-        where: { id: itemId },
-        data: {
-            name,
-            description,
-            price: parseFloat(price),
-            isAvailable,
-            imageUrl
-        }
+    if (
+      typeof body.name !== 'string' || !body.name.trim() ||
+      !Number.isFinite(price) || price < 0
+    ) {
+      return NextResponse.json({ error: 'Invalid item data' }, { status: 400 });
+    }
+
+    const result = await prisma.menuItem.updateMany({
+      where: {
+        id: itemId,
+        category: { menu: { restaurantId: user.restaurantId } },
+      },
+      data: {
+        name: body.name.trim(),
+        description: typeof body.description === 'string' ? body.description : null,
+        price,
+        isAvailable: typeof body.isAvailable === 'boolean' ? body.isAvailable : true,
+        imageUrl: typeof body.imageUrl === 'string' ? body.imageUrl : null,
+      },
+    });
+
+    if (result.count === 0) {
+      return NextResponse.json({ error: 'Item not found' }, { status: 404 });
+    }
+
+    const updatedItem = await prisma.menuItem.findFirst({
+      where: {
+        id: itemId,
+        category: { menu: { restaurantId: user.restaurantId } },
+      },
     });
 
     return NextResponse.json(updatedItem);
@@ -30,29 +53,39 @@ export async function PUT(
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    console.error("Update Item Error", error);
+    console.error('Update Item Error', error);
     return NextResponse.json({ error: 'Failed to update item' }, { status: 500 });
   }
 }
 
 export async function DELETE(
-    request: Request,
-    { params }: { params: Promise<{ itemId: string }> }
+  _request: Request,
+  { params }: { params: Promise<{ itemId: string }> }
 ) {
-    try {
-        const user = await requireAuth();
-        if (user.role !== 'ADMIN') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-        const { itemId } = await params;
-
-        await prisma.menuItem.delete({
-            where: { id: itemId }
-        });
-        return NextResponse.json({ message: 'Item deleted' });
-    } catch (error) {
-        if (error instanceof Error && error.message === 'Unauthorized') {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
-        return NextResponse.json({ error: 'Failed to delete item' }, { status: 500 });
+  try {
+    const user = await requireAuth();
+    if (user.role !== 'ADMIN' || !user.restaurantId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const { itemId } = await params;
+    const result = await prisma.menuItem.deleteMany({
+      where: {
+        id: itemId,
+        category: { menu: { restaurantId: user.restaurantId } },
+      },
+    });
+
+    if (result.count === 0) {
+      return NextResponse.json({ error: 'Item not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ message: 'Item deleted' });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    console.error('Delete Item Error', error);
+    return NextResponse.json({ error: 'Failed to delete item' }, { status: 500 });
+  }
 }
