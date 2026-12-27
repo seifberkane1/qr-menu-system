@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { z } from 'zod';
 
 type Context = { params: Promise<{ menuId: string }> };
+
+const updateMenuSchema = z.object({
+  isActive: z.boolean().optional(),
+  title: z.string().trim().min(1).max(100).optional(),
+}).refine((data) => Object.keys(data).length > 0, {
+  message: 'At least one valid field is required',
+});
 
 export async function GET(_request: Request, { params }: Context) {
   try {
@@ -41,37 +49,32 @@ export async function PUT(request: Request, { params }: Context) {
     }
 
     const { menuId } = await params;
-    const body = await request.json();
-    const data: { isActive?: boolean; title?: string } = {};
-
-    if (typeof body.isActive === 'boolean') data.isActive = body.isActive;
-    if (typeof body.title === 'string' && body.title.trim()) data.title = body.title.trim();
-
-    if (Object.keys(data).length === 0) {
-      return NextResponse.json({ error: 'No valid fields provided' }, { status: 400 });
+    const parsed = updateMenuSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid menu data' }, { status: 400 });
     }
 
-    const existing = await prisma.menu.findFirst({
-      where: { id: menuId, restaurantId: user.restaurantId },
-      select: { id: true },
-    });
-    if (!existing) return NextResponse.json({ error: 'Menu not found' }, { status: 404 });
-
-    if (data.isActive === true) {
-      await prisma.menu.updateMany({
-        where: { restaurantId: user.restaurantId, id: { not: menuId } },
-        data: { isActive: false },
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.menu.findFirst({
+        where: { id: menuId, restaurantId: user.restaurantId },
+        select: { id: true },
       });
-    }
+      if (!existing) return null;
 
-    await prisma.menu.updateMany({
-      where: { id: menuId, restaurantId: user.restaurantId },
-      data,
+      if (parsed.data.isActive === true) {
+        await tx.menu.updateMany({
+          where: { restaurantId: user.restaurantId!, id: { not: menuId } },
+          data: { isActive: false },
+        });
+      }
+
+      return tx.menu.update({
+        where: { id: menuId },
+        data: parsed.data,
+      });
     });
 
-    const updated = await prisma.menu.findFirst({
-      where: { id: menuId, restaurantId: user.restaurantId },
-    });
+    if (!updated) return NextResponse.json({ error: 'Menu not found' }, { status: 404 });
     return NextResponse.json(updated);
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
