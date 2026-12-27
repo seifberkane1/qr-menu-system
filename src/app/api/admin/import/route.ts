@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Spreadsheet is empty' }, { status: 400 });
     }
 
-    const range = XLSX.utils.decode_range(sheet['!ref']);
+    const range = XLSX.utils.decode_range(sheet['!fullref'] || sheet['!ref']);
     if (range.e.r > MAX_ROWS || range.e.c > 6) {
       return NextResponse.json({ error: 'Spreadsheet exceeds 1,000 rows or has more than 7 columns' }, { status: 400 });
     }
