@@ -8,6 +8,7 @@ const updateItemSchema = z.object({
   description: z.string().max(1000).nullable().optional(),
   price: z.union([z.number(), z.string().trim().min(1)]).transform(Number)
     .refine((value) => Number.isFinite(value) && value >= 0 && value <= 99999999.99).optional(),
+  subcategory: z.string().trim().max(120).nullable().optional(),
   isAvailable: z.boolean().optional(),
   imageUrl: z.string().url().max(2048).nullable().optional(),
 }).refine((data) => Object.keys(data).length > 0, {
@@ -35,6 +36,7 @@ export async function PUT(
       ...(body.name !== undefined ? { name: body.name } : {}),
       ...(body.description !== undefined ? { description: body.description } : {}),
       ...(body.price !== undefined ? { price: body.price } : {}),
+      ...(body.subcategory !== undefined ? { subcategory: body.subcategory || null } : {}),
       ...(body.isAvailable !== undefined ? { isAvailable: body.isAvailable } : {}),
       ...(body.imageUrl !== undefined ? { imageUrl: body.imageUrl } : {}),
     };
