@@ -2,29 +2,43 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
 
-  if (!slug) {
+  if (!slug || slug.length > 120) {
     return NextResponse.json({ error: 'Restaurant slug is required' }, { status: 400 });
   }
 
   try {
-    // Fetch from Database
-    console.log('Fetching menu from database:', slug);
     const restaurant = await prisma.restaurant.findUnique({
       where: { slug },
-      include: {
+      select: {
+        name: true,
+        slug: true,
+        logo: true,
         menus: {
           where: { isActive: true },
-          include: {
+          take: 1,
+          orderBy: { updatedAt: 'desc' },
+          select: {
+            title: true,
             categories: {
               orderBy: { order: 'asc' },
-              include: {
+              select: {
+                name: true,
+                order: true,
                 items: {
                   where: { isAvailable: true },
+                  orderBy: { createdAt: 'asc' },
+                  select: {
+                    name: true,
+                    description: true,
+                    price: true,
+                    imageUrl: true,
+                    subcategory: true,
+                  },
                 },
               },
             },
@@ -37,25 +51,21 @@ export async function GET(
       return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
     }
 
-    // Assuming we pick the first active menu for now. 
     const activeMenu = restaurant.menus[0];
-
     if (!activeMenu) {
-       return NextResponse.json({ error: 'No active menu found' }, { status: 404 });
+      return NextResponse.json({ error: 'No active menu found' }, { status: 404 });
     }
 
-    const responseRange = {
+    return NextResponse.json({
       restaurant: {
         name: restaurant.name,
         slug: restaurant.slug,
-        logo: restaurant.logo || null, 
+        logo: restaurant.logo,
       },
-      menu: activeMenu
-    };
-
-    return NextResponse.json(responseRange);
+      menu: activeMenu,
+    });
   } catch (error) {
-    console.error('API Error:', error);
+    console.error('Public menu API error:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
